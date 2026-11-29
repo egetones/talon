@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-only
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Builds against the headers of the runner's own kernel.
+  distro-headers:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential linux-headers-$(uname -r)
+      - name: Build (warnings are errors)
+        run: make KCFLAGS=-Werror
+
+  # Builds against stable kernel trees prepared with `make modules_prepare`.
+  # NOTE: this job was written but not yet run. The first run may need small
+  # fixes (build dependencies, modpost behaviour without a full kernel build).
+  # It only validates that the modules compile and link, not that they load.
+  kernel-tree:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [linux-6.6.y, linux-6.12.y]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc flex bison libelf-dev libssl-dev
+      - name: Fetch kernel tree (shallow)
+        run: |
+          git clone --depth 1 --branch ${{ matrix.branch }} \
+            https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git "$RUNNER_TEMP/linux"
+      - name: Prepare kernel tree
+        run: |
+          cd "$RUNNER_TEMP/linux"
+          make defconfig
+          make -j"$(nproc)" modules_prepare
+      - name: Build modules
+        run: make KDIR="$RUNNER_TEMP/linux" KBUILD_MODPOST_WARN=1 KCFLAGS=-Werror
