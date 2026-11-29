@@ -21,7 +21,7 @@ See [docs/ROADMAP.md](docs/ROADMAP.md) for the exit criteria of each phase and [
 ## Supported targets
 
 - Architecture: x86-64 only (for now).
-- Kernels: 6.6 and newer is the target window. CI builds against distribution headers; the kernel.org matrix job is defined but see the note in `.github/workflows/build.yml`.
+- Kernels: Linux 6.6 and newer is the target window. CI compiles the modules against the headers of the runner's own kernel and against the linux-6.6.y and linux-6.12.y stable trees, but only compile and link; the modules are not loaded in CI. The modules were also built by hand against Ubuntu's 6.8 and 7.0 headers and against Fedora 45's 7.3.6 kernel.
 - Required kernel options: `CONFIG_MODULES`, `CONFIG_KPROBES`, `CONFIG_KALLSYMS_ALL`.
 
 ## Build
