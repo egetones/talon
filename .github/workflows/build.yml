@@ -5,12 +5,15 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   # Builds against the headers of the runner's own kernel.
   distro-headers:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install headers
         run: |
           sudo apt-get update
@@ -18,10 +21,9 @@ jobs:
       - name: Build (warnings are errors)
         run: make KCFLAGS=-Werror
 
-  # Builds against stable kernel trees prepared with `make modules_prepare`.
-  # NOTE: this job was written but not yet run. The first run may need small
-  # fixes (build dependencies, modpost behaviour without a full kernel build).
-  # It only validates that the modules compile and link, not that they load.
+  # Prepares a stable kernel tree with `make defconfig` and
+  # `make modules_prepare`. Only checks that the modules compile and link;
+  # the modules are not loaded in CI.
   kernel-tree:
     runs-on: ubuntu-24.04
     strategy:
@@ -29,7 +31,7 @@ jobs:
       matrix:
         branch: [linux-6.6.y, linux-6.12.y]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install build dependencies
         run: |
           sudo apt-get update
