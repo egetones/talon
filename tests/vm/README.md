@@ -31,7 +31,7 @@ module and fails if any new `dmesg` line contains `BUG:`, `WARNING:`, `KASAN`,
 2. The first event a reader sees is `LOADED` (ring, read path and Python reader work together).
 3. A second simultaneous reader is refused with exit status 3 (single reader).
 4. `read()` with a 100-byte buffer fails with `EINVAL` (record-atomic contract).
-5. A direct `delete_module` syscall for `talon` (which fails with EBUSY while the reader is open) raises `UNLOAD_ATTEMPT` carrying the caller pid.
+5. A direct `delete_module` syscall for `talon` (which fails with EAGAIN while the reader is open) raises `UNLOAD_ATTEMPT` carrying the caller pid.
 6. `rmmod talon` succeeds once the reader is closed.
 
 ## Reading a failure

@@ -90,7 +90,7 @@ pass "read with a 100-byte buffer fails with EINVAL"
 # (it reads /sys/module/talon/refcnt first), so it would never reach the
 # kernel while the reader holds /dev/talon. We therefore issue the
 # delete_module syscall directly. The kprobe fires on syscall entry, so the
-# alarm is raised even though the call fails with EBUSY.
+# alarm is raised even though the call fails with EAGAIN.
 timeout 20 python3 tools/talon_read.py >"$TMP/r3.out" 2>"$TMP/r3.err" &
 R3=$!
 sleep 1
@@ -105,7 +105,7 @@ print(os.getpid(), ctypes.get_errno() if ret else 0)
 ') || fail "could not issue the delete_module syscall"
 caller_pid=${res% *}
 err=${res#* }
-[ "$err" = "16" ] || fail "delete_module returned errno $err, expected 16 (EBUSY)"
+[ "$err" = "11" ] || fail "delete_module returned errno $err, expected 11 (EAGAIN)"
 
 line=$(first_line "$TMP/r3.out") ||
     fail "no event after delete_module (stderr: $(cat "$TMP/r3.err"))"
