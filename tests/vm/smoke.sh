@@ -86,31 +86,39 @@ sys.exit(1)
 pass "read with a 100-byte buffer fails with EINVAL"
 
 # --- Check 5: self-unload alarm -------------------------------------------
-# The reader holds /dev/talon open, so rmmod is expected to fail with "in
-# use". That is fine: the kprobe on delete_module fires on syscall entry,
-# before the module core checks its reference count. After capturing the
-# event we stop the reader and retry rmmod once, which must succeed.
+# The rmmod tool refuses to call delete_module() while the module is in use
+# (it reads /sys/module/talon/refcnt first), so it would never reach the
+# kernel while the reader holds /dev/talon. We therefore issue the
+# delete_module syscall directly. The kprobe fires on syscall entry, so the
+# alarm is raised even though the call fails with EAGAIN.
 timeout 20 python3 tools/talon_read.py >"$TMP/r3.out" 2>"$TMP/r3.err" &
 R3=$!
 sleep 1
 kill -0 "$R3" 2>/dev/null || fail "third reader died early (stderr: $(cat "$TMP/r3.err"))"
 
-rmmod talon 2>/dev/null &
-RM=$!
-wait "$RM" || true
+res=$(python3 -c '
+import ctypes, os
+libc = ctypes.CDLL(None, use_errno=True)
+NR_DELETE_MODULE = 176  # x86-64
+ret = libc.syscall(NR_DELETE_MODULE, b"talon", os.O_NONBLOCK)
+print(os.getpid(), ctypes.get_errno() if ret else 0)
+') || fail "could not issue the delete_module syscall"
+caller_pid=${res% *}
+err=${res#* }
+[ "$err" = "11" ] || fail "delete_module returned errno $err, expected 11 (EAGAIN)"
 
 line=$(first_line "$TMP/r3.out") ||
-    fail "no event after rmmod (stderr: $(cat "$TMP/r3.err"))"
+    fail "no event after delete_module (stderr: $(cat "$TMP/r3.err"))"
 printf '%s' "$line" | python3 -c '
 import json, sys
 ev = json.loads(sys.stdin.readline())
-sys.exit(0 if ev.get("type_name") == "UNLOAD_ATTEMPT" and ev.get("pid", 0) > 0 else 1)
-' || fail "expected UNLOAD_ATTEMPT with a pid, got: $line"
-pass "UNLOAD_ATTEMPT raised with a pid"
+ok = ev.get("type_name") == "UNLOAD_ATTEMPT" and ev.get("pid") == int(sys.argv[1])
+sys.exit(0 if ok else 1)
+' "$caller_pid" || fail "expected UNLOAD_ATTEMPT with pid $caller_pid, got: $line"
+pass "UNLOAD_ATTEMPT raised with the caller pid"
 
+# --- Check 6: clean unload once the reader is closed ----------------------
 stop "$R3"
 R3=""
-if grep -q '^talon ' /proc/modules; then
-    rmmod talon || fail "rmmod failed after the reader was closed"
-fi
+rmmod talon || fail "rmmod failed after the reader was closed"
 pass "module unloads cleanly"
