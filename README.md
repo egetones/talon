@@ -2,15 +2,14 @@
 
 Talon is an experimental, kernel-level mini EDR for Linux. It is being built as a Loadable Kernel Module (LKM) that aims to detect well-known LKM rootkit and injection techniques: DKOM-hidden modules, syscall and function hooks, ptrace-based injection, and C2 beacon patterns. It is the defensive counterpart to the author's offensive projects Titan-Rootkit, Needle and Vortex-C2.
 
-> **Status: early development (phase 0).** The repository currently contains a loadable skeleton and one experimental module. **Nothing is detected yet.** The table below is kept honest on purpose.
+> **Status: early development (phase 1).** The repository contains a single kernel module with an event channel, not yet tested in a VM. **Nothing is detected yet.** The table below is kept honest on purpose.
 
 ## Status
 
 | Component | Status | Notes |
 | --- | --- | --- |
-| `core` (module lifecycle, `/proc/talon`) | Working skeleton | Root-only liveness endpoint |
-| `module_watch` | Experimental | Dumps the raw kernel module list. Detects nothing yet; see [limitations](docs/THREAT-MODEL.md) |
-| Event channel (`/dev/talon`) | Planned (phase 1) | Versioned event records read by a userspace daemon |
+| `core` (event ring, `/dev/talon`, symbol resolver, self-unload alarm) | Draft, not yet tested in a VM | Builds on 6.8 and 7.0 headers |
+| `module_watch` | Skeleton | Registers a module notifier only. Detects nothing yet; see [limitations](docs/THREAT-MODEL.md) |
 | `syscall_watch` | Planned (phase 4) | Syscall table and function hook integrity |
 | `proc_watch` | Planned (phase 5) | ptrace and process memory injection |
 | `net_watch` | Planned (phase 6) | Netfilter events and beacon scoring |
@@ -49,9 +48,9 @@ To build against another kernel tree: `make KDIR=/path/to/kernel/build`.
 Loading kernel modules can crash the machine, and Talon is not yet hardened. Run it in a throwaway virtual machine, never on your main system. On systems with Secure Boot enabled, unsigned modules will not load without signing.
 
 ```sh
-make load      # insmod the modules
-make check     # print /proc/talon, /proc/talon_modules and recent dmesg lines
-make unload
+make load      # insmod kernel/talon.ko
+sudo python3 tools/talon_read.py   # in a second terminal: prints events as JSON
+make unload    # the reader prints an UNLOAD_ATTEMPT event
 ```
 
 ## License
