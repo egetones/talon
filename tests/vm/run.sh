@@ -67,8 +67,15 @@ if grep -q '^talon ' /proc/modules 2>/dev/null; then
     exit 1
 fi
 
-printf 'INFO: building talon.ko\n'
-make
+if [ "${TALON_SKIP_BUILD:-0}" != "1" ]; then
+    printf 'INFO: building talon.ko\n'
+    make
+fi
+
+if [ ! -f kernel/talon.ko ]; then
+    printf 'FAIL: kernel/talon.ko not found (build it first)\n' >&2
+    exit 1
+fi
 
 DMESG_BEFORE=$(dmesg | wc -l | tr -d ' ')
 

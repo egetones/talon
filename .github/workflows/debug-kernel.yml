@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Boots a freshly built stable kernel with KASAN, lockdep and sleep-in-atomic
+# checks enabled inside QEMU (virtme-ng) and runs the VM smoke test there.
+# Manually triggered because the kernel build takes a while.
+name: debug-kernel
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kasan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc flex bison libelf-dev libssl-dev \
+            qemu-system-x86 rsync cpio python3-pip
+          sudo pip install --break-system-packages virtme-ng
+
+      - name: Allow KVM for all users
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || true
+
+      - name: Fetch kernel tree (shallow)
+        run: |
+          git clone --depth 1 --branch linux-6.12.y \
+            https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git "$RUNNER_TEMP/linux"
+
+      - name: Build debug kernel
+        working-directory: ${{ runner.temp }}/linux
+        run: |
+          vng --build \
+            --configitem CONFIG_KASAN=y \
+            --configitem CONFIG_KASAN_INLINE=y \
+            --configitem CONFIG_PROVE_LOCKING=y \
+            --configitem CONFIG_DEBUG_ATOMIC_SLEEP=y \
+            --configitem CONFIG_KPROBES=y \
+            --configitem CONFIG_KALLSYMS_ALL=y
+          grep -E 'CONFIG_(KASAN|PROVE_LOCKING|DEBUG_ATOMIC_SLEEP|KPROBES)=' .config
+
+      - name: Build talon.ko against it
+        run: make KDIR="$RUNNER_TEMP/linux" KCFLAGS=-Werror
+
+      - name: Run smoke test in the debug kernel
+        working-directory: ${{ runner.temp }}/linux
+        run: |
+          vng --user root --exec \
+            "cd $GITHUB_WORKSPACE && TALON_ALLOW_BARE_METAL=1 TALON_SKIP_BUILD=1 sh tests/vm/run.sh"
