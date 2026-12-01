@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0-only
 #
-# Talon kernel modules. Built from the top level Makefile with:
+# Single module talon.ko. Built from the top level Makefile with:
 #   make -C $(KDIR) M=$(CURDIR)/kernel modules
 
-subdir-ccflags-y += -Wall
+obj-m += talon.o
 
-obj-m += core/
-obj-m += module_watch/
+talon-y := core/main.o core/events.o core/chardev.o core/symbols.o \
+	   core/selfwatch.o module_watch/module_watch.o
+
+ccflags-y += -Wall -I$(src)/../include -I$(src)

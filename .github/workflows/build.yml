@@ -47,3 +47,11 @@ jobs:
           make -j"$(nproc)" modules_prepare
       - name: Build modules
         run: make KDIR="$RUNNER_TEMP/linux" KBUILD_MODPOST_WARN=1 KCFLAGS=-Werror
+
+  # Python reader unit tests and the header-vs-reader layout check.
+  host-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Unit tests and layout check
+        run: make test
