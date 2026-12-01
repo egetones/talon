@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-only
+name: vm-smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential kmod linux-headers-$(uname -r)
+      - name: Load module and run smoke tests
+        run: sudo sh tests/vm/run.sh
